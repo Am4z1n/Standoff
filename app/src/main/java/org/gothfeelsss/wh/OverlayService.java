@@ -79,10 +79,14 @@ public class OverlayService extends Service {
         if (intent != null) {
             int resultCode = intent.getIntExtra("resultCode", 0);
             Intent data = intent.getParcelableExtra("data");
-            if (data != null) {
-                MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
-                projection = mpm.getMediaProjection(resultCode, data);
-                startCapture();
+            if (data != null && resultCode != 0) {
+                try {
+                    MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+                    projection = mpm.getMediaProjection(resultCode, data);
+                    startCapture();
+                } catch (Exception e) {
+                    statusView.setText("Capture error: " + e.getMessage());
+                }
             }
         }
         return START_STICKY;
@@ -105,6 +109,8 @@ public class OverlayService extends Service {
             if (image == null) return;
             try {
                 processFrame(image);
+            } catch (Exception e) {
+                handler.post(() -> statusView.setText("Frame error: " + e.getMessage()));
             } finally {
                 image.close();
             }
@@ -139,7 +145,6 @@ public class OverlayService extends Service {
                 int g = buffer.get(offset + 1) & 0xFF;
                 int b = buffer.get(offset + 2) & 0xFF;
 
-                // красный контур врагов: высокий R, низкие G и B
                 if (r > 180 && g < 80 && b < 80) {
                     count++;
                     if (x < minX) minX = x;
@@ -163,7 +168,6 @@ public class OverlayService extends Service {
         for (Rect r : boxes) {
             TextView box = new TextView(this);
             box.setBackgroundColor(0x00FFFFFF);
-            box.setText("");
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     r.width(), r.height());
             lp.leftMargin = r.left;
